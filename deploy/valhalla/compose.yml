@@ -1,0 +1,36 @@
+# Moteur d'itinéraire poids lourd auto-hébergé pour le calculateur R-PASS / ECPL.
+# Lancement sur le VPS, une fois le site démarré (son réseau Docker doit exister) :
+#   cd /opt/transports-brun/deploy/valhalla && docker compose up -d
+# Puis dans /opt/transports-brun/.env : VALHALLA_URL=http://valhalla:8002, et redémarrer le site.
+# Premier démarrage : téléchargement des cartes puis construction des tuiles (1 à 3 h selon le VPS).
+# Besoins : ~12 Go de RAM pendant la construction, ~25 Go de disque. Ensuite ~2 Go de RAM.
+services:
+  valhalla:
+    image: ghcr.io/valhalla/valhalla-scripted:latest
+    container_name: valhalla
+    restart: unless-stopped
+    # Aucun port public : le site l'appelle sur http://valhalla:8002 par le réseau Docker du site.
+    # Pour un test depuis le VPS : décommenter la ligne suivante puis curl http://127.0.0.1:8002/status
+    # ports: ["127.0.0.1:8002:8002"]
+    volumes:
+      - ./custom_files:/custom_files
+    environment:
+      # France + pays voisins utiles (Allemagne du Sud-Ouest, Suisse, Luxembourg, Belgique)
+      - tile_urls=https://download.geofabrik.de/europe/france-latest.osm.pbf https://download.geofabrik.de/europe/germany/baden-wuerttemberg-latest.osm.pbf https://download.geofabrik.de/europe/germany/rheinland-pfalz-latest.osm.pbf https://download.geofabrik.de/europe/germany/saarland-latest.osm.pbf https://download.geofabrik.de/europe/switzerland-latest.osm.pbf https://download.geofabrik.de/europe/luxembourg-latest.osm.pbf https://download.geofabrik.de/europe/belgium-latest.osm.pbf
+      - serve_tiles=True
+      - build_admins=True
+      - build_time_zones=True
+      - build_elevation=False
+      - use_tiles_ignore_pbf=True
+      - server_threads=2
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+    # Réseau créé par le docker-compose.yml du site (dossier /opt/transports-brun)
+    name: transports-brun_default
+    external: true

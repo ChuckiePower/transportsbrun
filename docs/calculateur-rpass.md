@@ -6,18 +6,25 @@ dès le 1er janvier 2027, écocontribution ECPL dans le reste du Grand Est dès 
 
 ## Fonctionnement
 
-1. Adresses : Géoplateforme IGN (France) et Photon (étranger), sans clé.
-2. Itinéraire : OSRM (`router.project-osrm.org`, profil voiture), jusqu'à 3 variantes, ou une étape imposée.
-3. `taxe.js` découpe l'itinéraire et compte les km sur les routes taxées
-   (A35 et A36 non concédées hors Eurométropole, RD83 Sélestat–Colmar, RD1363, RD502, RD504 ;
-   A30, A31 non concédée, A33, A313, RN4, RN44, RN52, RN431), puis applique les grilles officielles.
-4. Fond de carte OpenStreetMap (tile.openstreetmap.org, usage modéré), Leaflet 1.9.4 copié dans `vendor/`.
+1. Adresses : Géoplateforme IGN (France) et Photon (étranger), appelées par la page, sans clé.
+2. Itinéraire : `/api/calculateur` (src/app/api/calculateur, src/lib/calculateur) interroge Valhalla
+   en profil poids lourd (poids, essieu, hauteur, longueur, ADR), avec jusqu'à 3 variantes ou une étape.
+3. Kilomètres taxés : `trace_attributes` rend la suite exacte des voies OpenStreetMap de l'itinéraire,
+   comparées à `src/lib/calculateur/reseau-taxe.json` (2 837 voies : R-PASS ≈ 211 km, ECPL ≈ 534 km,
+   pour 204 et 525 km annoncés officiellement).
+4. Carte : MapLibre GL (version CSP, dans `vendor/`) et fond OpenFreeMap, sans clé ni quota ;
+   le tracé des deux réseaux est dans `reseau.geojson`.
+5. Réponses gardées 24 h (CDN + mémoire) ; 40 calculs par IP et par 10 minutes.
 
-Tarifs et règles de découpe : en haut de `public/calculateur-r-pass-ecpl/taxe.js`.
+Tarifs : en haut de `public/calculateur-r-pass-ecpl/taxe.js`.
 
-## Limites
+## Mettre à jour le réseau taxé
 
-- Le serveur public OSRM est gratuit, sans garantie, réservé à un usage modéré, et calcule un itinéraire
-  de voiture. Pour un usage intensif ou un vrai itinéraire poids lourd : OpenRouteService
-  (profil `driving-hgv`, clé gratuite) derrière une route API.
-- Estimation à environ 5 km près : le relevé du boîtier télépéage fait foi.
+Si une collectivité modifie son réseau, ou une fois par an pour suivre OpenStreetMap :
+voir `scripts/calculateur/classify.py` (deux requêtes Overpass, puis le script).
+
+## Moteur d'itinéraire
+
+Par défaut, le serveur public Valhalla de FOSSGIS (gratuit, usage raisonnable). Pour ne dépendre de
+personne : `deploy/valhalla/compose.yml` sur le VPS, puis `VALHALLA_URL=http://valhalla:8002` dans `.env`.
+Sur Vercel, `VALHALLA_URL` peut pointer vers ce moteur s'il est publié derrière le reverse proxy.

@@ -10,3 +10,5 @@ docs/
 README.md
 DEPLOY.md
 public/calculateur-r-pass-ecpl/vendor/
+src/lib/calculateur/reseau-taxe.json
+public/calculateur-r-pass-ecpl/reseau.geojson

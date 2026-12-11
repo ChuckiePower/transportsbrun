@@ -1,8 +1,12 @@
-import { VEHICULES, tarifs, analyser, montants } from "./taxe.js";
+import { VEHICULES, tarifs, montants, decoder } from "./taxe.js";
 
-const DEPOT = { label: "Dépôt Transports Brun, Saint-Hippolyte", lat: 48.2185225, lon: 7.3924954 };
+const DEPOT = {
+  label: "Transports Brun, 1 rue de l'Ancienne Briqueterie, Saint-Hippolyte",
+  lat: 48.2185225,
+  lon: 7.3924954,
+};
 const BIAIS = { lat: 48.22, lon: 7.39 };
-const OSRM = "https://router.project-osrm.org/route/v1/driving/";
+const STYLE_CARTE = "https://tiles.openfreemap.org/styles/positron";
 
 const eur = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const num = (n, d = 0) =>
@@ -16,7 +20,7 @@ const pct = (n) =>
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
-/* Recherche d'adresses : Géoplateforme (France), Photon (étranger)    */
+/* Recherche d'adresses : Géoplateforme IGN (France), Photon (étranger) */
 /* ------------------------------------------------------------------ */
 
 async function chercherFrance(q, signal) {
@@ -177,7 +181,7 @@ function champAdresse(inputId) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Itinéraire, calcul et affichage                                    */
+/* Calcul et affichage                                                 */
 /* ------------------------------------------------------------------ */
 
 const depart = champAdresse("depart");
@@ -196,29 +200,8 @@ $("toggle-etape").addEventListener("click", () => {
   else $("etape").focus();
 });
 
-let carte = null;
-let calque = null;
-let routes = [];
-let choisie = 0;
-
-function nomRoutes(route) {
-  const brut = route.legs.map((l) => l.summary).join(", ");
-  const vus = new Set();
-  return brut
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) =>
-      s
-        .replace(/^N 83$/, "A35")
-        .replace(/^D (\d+)/, "RD$1")
-        .replace(/^A (\d+)/, "A$1")
-        .replace(/^N (\d+)/, "RN$1"),
-    )
-    .filter((s) => (vus.has(s) ? false : vus.add(s)))
-    .slice(0, 3)
-    .join(", ");
-}
+let itineraires = [];
+let choisi = 0;
 
 function options() {
   return {
@@ -228,27 +211,30 @@ function options() {
   };
 }
 
+function duree(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h} h ${String(m).padStart(2, "0")}` : `${m} min`;
+}
+
 function afficherAlternatives() {
   const zone = $("alternatives");
   zone.innerHTML = "";
-  if (routes.length < 2) {
-    zone.hidden = true;
-    return;
-  }
-  zone.hidden = false;
-  routes.forEach((r, i) => {
+  zone.hidden = itineraires.length < 2;
+  if (zone.hidden) return;
+  itineraires.forEach((it, i) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "alt";
     b.setAttribute("role", "radio");
-    b.setAttribute("aria-checked", String(i === choisie));
+    b.setAttribute("aria-checked", String(i === choisi));
     const titre = document.createElement("strong");
-    titre.textContent = `Itinéraire ${i + 1} · ${num(r.a.km.total)} km`;
+    titre.textContent = `Itinéraire ${i + 1} · ${num(it.km.total)} km · ${duree(it.duree)}`;
     const sous = document.createElement("span");
-    sous.textContent = `${nomRoutes(r.route) || "—"} · ${num(r.a.km.RPASS)} km R-PASS · ${num(r.a.km.ECPL)} km ECPL`;
+    sous.textContent = `${it.resume.join(", ") || "—"} · ${num(it.km.RPASS, 1)} km R-PASS · ${num(it.km.ECPL, 1)} km ECPL`;
     b.append(titre, sous);
     b.addEventListener("click", () => {
-      choisie = i;
+      choisi = i;
       afficher();
     });
     zone.append(b);
@@ -256,10 +242,11 @@ function afficherAlternatives() {
 }
 
 function afficher() {
-  if (!routes.length) return;
+  if (!itineraires.length) return;
   const { t, ar, prix } = options();
-  const { a } = routes[choisie];
-  const m = montants(a.km, t, ar);
+  const it = itineraires[choisi];
+  const m = montants(it.km, t, ar);
+  const f = ar ? 2 : 1;
 
   afficherAlternatives();
   $("t-janvier").textContent = eur.format(m.janvier);
@@ -267,87 +254,174 @@ function afficher() {
   const aPrix = Number.isFinite(prix) && prix > 0;
   $("t-janvier-pct").textContent = aPrix ? `soit ${pct(m.janvier / prix)} du prix` : "R-PASS seul";
   $("t-avril-pct").textContent = aPrix ? `soit ${pct(m.avril / prix)} du prix` : "R-PASS + ECPL";
-
-  const f = ar ? 2 : 1;
-  $("k-rpass").textContent = `${num(a.km.RPASS * f)} km`;
-  $("k-ecpl").textContent = `${num(a.km.ECPL * f)} km`;
-  $("k-total").textContent = `${num(a.km.total * f)} km`;
+  $("k-rpass").textContent = `${num(it.km.RPASS * f, 1)} km`;
+  $("k-ecpl").textContent = `${num(it.km.ECPL * f, 1)} km`;
+  $("k-total").textContent = `${num(it.km.total * f)} km`;
 
   const ul = $("detail-list");
   ul.innerHTML = "";
-  if (!a.detail.length) {
+  if (!it.detail.length) {
     const li = document.createElement("li");
     li.className = "none";
     li.textContent = "Aucune route taxée sur cet itinéraire.";
     ul.append(li);
   }
-  for (const d of a.detail) {
+  for (const d of it.detail) {
     const li = document.createElement("li");
     const gauche = document.createElement("span");
-    gauche.textContent = d.nom;
+    gauche.textContent = d.route;
     const tag = document.createElement("span");
-    tag.className = `tag ${d.cat === "RPASS" ? "tag-rpass" : "tag-ecpl"}`;
-    tag.textContent = d.cat === "RPASS" ? "R-PASS" : "ECPL";
+    tag.className = `tag ${d.reseau === "RPASS" ? "tag-rpass" : "tag-ecpl"}`;
+    tag.textContent = d.reseau === "RPASS" ? "R-PASS" : "ECPL";
     gauche.append(tag);
     const droite = document.createElement("span");
-    const taux = d.cat === "RPASS" ? t.rpass : t.ecpl;
-    droite.textContent = `${num(d.km * f)} km · ${eur.format(d.km * f * taux)}`;
+    const taux = d.reseau === "RPASS" ? t.rpass : t.ecpl;
+    droite.textContent = `${num(d.km * f, 1)} km · ${eur.format(d.km * f * taux)}`;
     li.append(gauche, droite);
     ul.append(li);
   }
 
   const morceaux = [];
   const suffixe = ar ? " (aller-retour)" : "";
-  if (a.km.RPASS >= 0.5)
+  if (it.km.RPASS > 0)
     morceaux.push(
-      `Taxe R-PASS${suffixe} : ${num(a.km.RPASS * f)} km × ${num(t.rpass, 3)} €/km = ${eur.format(m.rpass)} HT`,
+      `Taxe R-PASS${suffixe} : ${num(it.km.RPASS * f, 1)} km × ${num(t.rpass, 3)} €/km = ${eur.format(m.rpass)} HT`,
     );
-  if (a.km.ECPL >= 0.5)
+  if (it.km.ECPL > 0)
     morceaux.push(
-      `Écocontribution ECPL${suffixe}, dès le 2 avril 2027 : ${num(a.km.ECPL * f)} km × ${num(t.ecpl, 3)} €/km = ${eur.format(m.ecpl)} HT`,
+      `Écocontribution ECPL${suffixe}, dès le 2 avril 2027 : ${num(it.km.ECPL * f, 1)} km × ${num(t.ecpl, 3)} €/km = ${eur.format(m.ecpl)} HT`,
     );
   $("ligne").textContent = morceaux.length
     ? morceaux.join(" — ")
     : "Aucune taxe à refacturer sur ce trajet.";
 
-  dessiner(a);
+  dessiner(it);
 }
 
-function dessiner(a) {
-  if (!window.L) return;
-  if (!carte) {
-    carte = L.map("map", { scrollWheelZoom: false, attributionControl: true });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(carte);
-  }
-  calque?.remove();
-  calque = L.featureGroup();
-  const styles = {
-    RPASS: { color: "#2b3a9f", weight: 6, opacity: 0.95 },
-    ECPL: { color: "#e0a100", weight: 6, opacity: 0.95 },
-    null: { color: "#9aa3b5", weight: 4, opacity: 0.9 },
-  };
-  for (const tr of a.traces) L.polyline(tr.coords, styles[tr.cat]).addTo(calque);
-  const premier = a.traces[0]?.coords[0];
-  const dernier = a.traces.at(-1)?.coords.at(-1);
-  const pastille = (p, couleur) =>
-    L.circleMarker(p, {
-      radius: 7,
-      color: "#fff",
-      weight: 3,
-      fillColor: couleur,
-      fillOpacity: 1,
-    }).addTo(calque);
-  if (premier) pastille(premier, "#14213d");
-  if (dernier) pastille(dernier, "#ffc21a");
-  calque.addTo(carte);
-  setTimeout(() => {
-    carte.invalidateSize();
-    carte.fitBounds(calque.getBounds(), { padding: [24, 24] });
-  }, 50);
+/* ------------------------------------------------------------------ */
+/* Carte : MapLibre + OpenFreeMap (sans clé ni quota)                   */
+/* ------------------------------------------------------------------ */
+
+let carte = null;
+let carteChargee = null;
+
+function initCarte() {
+  if (carte || !window.maplibregl) return carteChargee;
+  maplibregl.setWorkerUrl(new URL("vendor/maplibre-gl-csp-worker.js", document.baseURI).href);
+  carte = new maplibregl.Map({
+    container: "map",
+    style: STYLE_CARTE,
+    center: [DEPOT.lon, DEPOT.lat],
+    zoom: 7,
+    attributionControl: { compact: true },
+    cooperativeGestures: true,
+    locale: {
+      "CooperativeGesturesHandler.WindowsHelpText": "Ctrl + molette pour zoomer",
+      "CooperativeGesturesHandler.MacHelpText": "⌘ + molette pour zoomer",
+      "CooperativeGesturesHandler.MobileHelpText": "Deux doigts pour déplacer la carte",
+      "NavigationControl.ZoomIn": "Zoomer",
+      "NavigationControl.ZoomOut": "Dézoomer",
+    },
+  });
+  carte.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+  carteChargee = new Promise((ok) =>
+    carte.on("load", () => {
+      const vide = { type: "FeatureCollection", features: [] };
+      carte.addSource("reseau", { type: "geojson", data: "reseau.geojson" });
+      carte.addSource("trajet", { type: "geojson", data: vide });
+      carte.addSource("bornes", { type: "geojson", data: vide });
+      const ligne = { "line-join": "round", "line-cap": "round" };
+      carte.addLayer({
+        id: "reseau",
+        type: "line",
+        source: "reseau",
+        layout: ligne,
+        paint: {
+          "line-color": ["match", ["get", "reseau"], "RPASS", "#2b3a9f", "#e0a100"],
+          "line-width": 3,
+          "line-opacity": 0.22,
+        },
+      });
+      carte.addLayer({
+        id: "trajet-fond",
+        type: "line",
+        source: "trajet",
+        layout: ligne,
+        paint: { "line-color": "#ffffff", "line-width": 9 },
+      });
+      carte.addLayer({
+        id: "trajet",
+        type: "line",
+        source: "trajet",
+        layout: ligne,
+        paint: {
+          "line-color": [
+            "match",
+            ["get", "reseau"],
+            "RPASS",
+            "#2b3a9f",
+            "ECPL",
+            "#e0a100",
+            "#8a93a6",
+          ],
+          "line-width": ["match", ["get", "reseau"], "libre", 4.5, 6],
+        },
+      });
+      carte.addLayer({
+        id: "bornes",
+        type: "circle",
+        source: "bornes",
+        paint: {
+          "circle-radius": 7,
+          "circle-color": ["match", ["get", "role"], "depart", "#14213d", "#ffc21a"],
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 3,
+        },
+      });
+      ok();
+    }),
+  );
+  return carteChargee;
 }
+
+async function dessiner(it) {
+  await initCarte();
+  if (!carte) return;
+  carte.resize();
+  const pts = decoder(it.trace).map(([la, lo]) => [lo, la]);
+  const features = it.troncons.map(([a, b, r]) => ({
+    type: "Feature",
+    properties: { reseau: r ?? "libre" },
+    geometry: { type: "LineString", coordinates: pts.slice(a, b + 1) },
+  }));
+  carte.getSource("trajet").setData({ type: "FeatureCollection", features });
+  carte.getSource("bornes").setData({
+    type: "FeatureCollection",
+    features: [
+      {
+        type: "Feature",
+        properties: { role: "depart" },
+        geometry: { type: "Point", coordinates: pts[0] },
+      },
+      {
+        type: "Feature",
+        properties: { role: "arrivee" },
+        geometry: { type: "Point", coordinates: pts.at(-1) },
+      },
+    ],
+  });
+  const lons = pts.map((p) => p[0]);
+  const lats = pts.map((p) => p[1]);
+  carte.fitBounds(
+    [
+      [Math.min(...lons), Math.min(...lats)],
+      [Math.max(...lons), Math.max(...lats)],
+    ],
+    { padding: 36, duration: 600 },
+  );
+}
+
+/* ------------------------------------------------------------------ */
 
 async function calculer(e) {
   e?.preventDefault();
@@ -364,16 +438,17 @@ async function calculer(e) {
     ]);
     if (!p1) throw new Error("Indiquez un départ.");
     if (!p2) throw new Error("Indiquez une arrivée.");
-    const pts = [p1, pe, p2].filter(Boolean);
-    const coords = pts.map((p) => `${p.lon.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
-    const alt = pts.length === 2 ? "&alternatives=3" : "";
-    const r = await fetch(`${OSRM}${coords}?overview=false&steps=true&geometries=geojson${alt}`);
-    if (!r.ok) throw new Error("Le calcul d'itinéraire ne répond pas. Réessayez dans un instant.");
-    const j = await r.json();
-    if (j.code !== "Ok" || !j.routes?.length)
-      throw new Error("Aucun itinéraire trouvé entre ces deux points.");
-    routes = j.routes.map((route) => ({ route, a: analyser(route) }));
-    choisie = 0;
+    const pts = [p1, pe, p2]
+      .filter(Boolean)
+      .map((p) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`)
+      .join("|");
+    const url = `/api/calculateur?pts=${encodeURIComponent(pts)}&classe=${selVehicule.value}&adr=${$("adr").checked ? 1 : 0}`;
+    const r = await fetch(url);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.itineraires?.length)
+      throw new Error(j.erreur ?? "Le calcul n'a pas abouti. Réessayez.");
+    itineraires = j.itineraires;
+    choisi = 0;
     $("vide").hidden = true;
     $("resultat").hidden = false;
     afficher();
@@ -389,8 +464,12 @@ async function calculer(e) {
 }
 
 $("form").addEventListener("submit", calculer);
-for (const id of ["vehicule", "co2", "ar", "abattement", "prix"])
-  $(id).addEventListener("input", afficher);
+for (const id of ["co2", "ar", "abattement", "prix"]) $(id).addEventListener("input", afficher);
+// Le gabarit et l'ADR changent l'itinéraire lui-même : on recalcule
+for (const id of ["vehicule", "adr"])
+  $(id).addEventListener("change", () => {
+    if (itineraires.length) calculer();
+  });
 
 $("copier").addEventListener("click", async () => {
   const b = $("copier");

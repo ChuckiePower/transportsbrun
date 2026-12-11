@@ -557,12 +557,8 @@ select {
   background: var(--libre);
 }
 
-/* Fond OpenStreetMap adouci pour rester dans les tons crème du site */
-.map .leaflet-tile-pane {
-  filter: saturate(0.35) brightness(1.04) contrast(0.92);
-}
 .map {
-  height: 320px;
+  height: 340px;
   border-radius: var(--r-md);
   overflow: hidden;
   border: 1px solid var(--line);
@@ -680,4 +676,33 @@ select {
   * {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Carte MapLibre aux couleurs du site */
+.map .maplibregl-ctrl-group {
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+.map .maplibregl-ctrl-attrib {
+  font-size: 0.72rem;
+}
+.map .maplibregl-cooperative-gesture-screen {
+  font-family: var(--font-sans);
+}
+
+.map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+.map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-legend-note {
+  font-style: italic;
 }

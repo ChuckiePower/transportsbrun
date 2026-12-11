@@ -26,7 +26,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="vendor/leaflet.css" />
+    <link rel="stylesheet" href="vendor/maplibre-gl.css" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -48,8 +48,8 @@
         <p class="eyebrow">R-PASS &amp; ECPL · 2027</p>
         <h1>Combien coûte la taxe poids lourds sur ce trajet&nbsp;?</h1>
         <p class="lead">
-          Entrez l'arrivée : l'outil trace l'itinéraire, mesure les kilomètres sur les routes taxées
-          et calcule le montant à refacturer.
+          Entrez l'arrivée : l'outil trace l'itinéraire poids lourd, compte les kilomètres sur les
+          routes taxées et calcule le montant à refacturer.
         </p>
       </section>
 
@@ -132,6 +132,15 @@
           </div>
 
           <label class="check">
+            <input id="adr" type="checkbox" />
+            <span
+              >Matières dangereuses (ADR)
+              <small
+                >L'itinéraire évite les tunnels et routes interdits au transport ADR</small
+              ></span
+            >
+          </label>
+          <label class="check">
             <input id="ar" type="checkbox" />
             <span>Compter le retour à vide (aller-retour)</span>
           </label>
@@ -196,6 +205,12 @@
             </dl>
 
             <div id="map" class="map" role="img" aria-label="Carte de l'itinéraire"></div>
+            <p class="map-legend">
+              <span><i class="dot dot-rpass"></i>R-PASS</span>
+              <span><i class="dot dot-ecpl"></i>ECPL</span>
+              <span><i class="dot dot-libre"></i>Non taxé</span>
+              <span class="map-legend-note">En pâle : l'ensemble des deux réseaux taxés</span>
+            </p>
 
             <div class="detail">
               <h2>Routes taxées sur ce trajet</h2>
@@ -226,10 +241,15 @@
             au-delà de 32 t, 16,4 de 18 à 32 t, 14,6 de 12 à 18 t, 12,1 sous 12 t.
           </li>
           <li>
-            L'itinéraire est calculé sur OpenStreetMap pour l'itinéraire le plus rapide, ce qui
-            n'est pas forcément celui d'un poids lourd. Choisissez la variante que prend réellement
-            le chauffeur, ou ajoutez une étape. Comptez environ 5 km d'écart : le relevé du boîtier
-            télépéage fait foi.
+            <strong>L'itinéraire</strong> est calculé pour un poids lourd (poids, essieu, hauteur,
+            longueur et ADR selon le véhicule choisi), avec jusqu'à 3 variantes : choisissez celle
+            que prend le chauffeur, ou ajoutez une étape.
+          </li>
+          <li>
+            <strong>Les kilomètres taxés</strong> sont comptés voie par voie : chaque tronçon de
+            l'itinéraire est comparé à la liste des voies des deux réseaux officiels (en couleur
+            pâle sur la carte). Le relevé du boîtier télépéage reste la référence pour la
+            facturation réelle.
           </li>
         </ul>
         <p class="sources">
@@ -237,7 +257,8 @@
           <a href="https://ecpl.fr/fr/rates" target="_blank" rel="noopener"
             >grille ECPL (ecpl.fr)</a
           >
-          · Itinéraires © contributeurs OpenStreetMap, OSRM · Adresses : Géoplateforme IGN, Photon.
+          · Itinéraires : Valhalla, données © contributeurs OpenStreetMap · Carte : OpenFreeMap ·
+          Adresses : Géoplateforme IGN, Photon.
         </p>
       </section>
     </main>
@@ -246,7 +267,7 @@
       <p>Estimation indicative · © Transports Brun, Saint-Hippolyte</p>
     </footer>
 
-    <script src="vendor/leaflet.js"></script>
+    <script src="vendor/maplibre-gl-csp.js" defer></script>
     <script type="module" src="app.js"></script>
   </body>
 </html>

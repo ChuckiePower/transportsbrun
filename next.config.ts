@@ -32,15 +32,17 @@ const csp = [
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
-// Calculateur R-PASS / ECPL (page statique dans public/calculateur-r-pass-ecpl) : il interroge les services
-// d'adresses et d'itinéraires, et affiche un fond de carte OpenStreetMap.
+// Calculateur R-PASS / ECPL (page statique dans public/calculateur-r-pass-ecpl) : l'itinéraire passe
+// par /api/calculateur ; la page interroge les services d'adresses et affiche la carte OpenFreeMap
+// (MapLibre, version compatible CSP avec son worker servi par le site).
 const cspCalculateur = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://tile.openstreetmap.org",
+  "img-src 'self' data: blob: https://tiles.openfreemap.org",
+  "worker-src 'self' blob:",
   "font-src 'self'",
-  "connect-src 'self' https://router.project-osrm.org https://data.geopf.fr https://api-adresse.data.gouv.fr https://photon.komoot.io",
+  "connect-src 'self' https://tiles.openfreemap.org https://data.geopf.fr https://api-adresse.data.gouv.fr https://photon.komoot.io",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
