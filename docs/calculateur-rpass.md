@@ -11,7 +11,7 @@ dès le 1er janvier 2027, écocontribution ECPL dans le reste du Grand Est dès 
 3. `taxe.js` découpe l'itinéraire et compte les km sur les routes taxées
    (A35 et A36 non concédées hors Eurométropole, RD83 Sélestat–Colmar, RD1363, RD502, RD504 ;
    A30, A31 non concédée, A33, A313, RN4, RN44, RN52, RN431), puis applique les grilles officielles.
-4. Fond de carte CARTO (données OpenStreetMap), Leaflet 1.9.4 copié dans `vendor/`.
+4. Fond de carte OpenStreetMap (tile.openstreetmap.org, usage modéré), Leaflet 1.9.4 copié dans `vendor/`.
 
 Tarifs et règles de découpe : en haut de `public/calculateur/taxe.js`.
 

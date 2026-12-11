@@ -33,12 +33,12 @@ const csp = [
 ].join("; ");
 
 // Calculateur R-PASS / ECPL (page statique dans public/calculateur) : il interroge les services
-// d'adresses et d'itinéraires, et affiche un fond de carte CARTO.
+// d'adresses et d'itinéraires, et affiche un fond de carte OpenStreetMap.
 const cspCalculateur = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.basemaps.cartocdn.com",
+  "img-src 'self' data: blob: https://tile.openstreetmap.org",
   "font-src 'self'",
   "connect-src 'self' https://router.project-osrm.org https://data.geopf.fr https://api-adresse.data.gouv.fr https://photon.komoot.io",
   "object-src 'none'",

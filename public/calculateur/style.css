@@ -557,6 +557,10 @@ select {
   background: var(--libre);
 }
 
+/* Fond OpenStreetMap adouci pour rester dans les tons crème du site */
+.map .leaflet-tile-pane {
+  filter: saturate(0.35) brightness(1.04) contrast(0.92);
+}
 .map {
   height: 320px;
   border-radius: var(--r-md);
