@@ -32,6 +32,22 @@ const csp = [
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
+// Calculateur R-PASS / ECPL (page statique dans public/calculateur) : il interroge les services
+// d'adresses et d'itinéraires, et affiche un fond de carte CARTO.
+const cspCalculateur = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://*.basemaps.cartocdn.com",
+  "font-src 'self'",
+  "connect-src 'self' https://router.project-osrm.org https://data.geopf.fr https://api-adresse.data.gouv.fr https://photon.komoot.io",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -75,9 +91,22 @@ const nextConfig: NextConfig = {
       { source: "/:path+/", destination: "/:path+", statusCode: 301 },
     ];
   },
+  // /calculateur sert la page statique public/calculateur/index.html
+  async rewrites() {
+    return [{ source: "/calculateur", destination: "/calculateur/index.html" }];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Doit rester après la règle générale : la dernière valeur d'un même en-tête l'emporte
+      {
+        source: "/calculateur/:path*",
+        headers: [{ key: "Content-Security-Policy", value: cspCalculateur }],
+      },
+      {
+        source: "/calculateur",
+        headers: [{ key: "Content-Security-Policy", value: cspCalculateur }],
+      },
       {
         source: "/fonts/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],

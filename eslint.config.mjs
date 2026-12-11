@@ -13,5 +13,7 @@ export default defineConfig([
     "test-results/**",
     "playwright-report/**",
     "docs/**",
+    // Bibliothèque tierce du calculateur, copiée telle quelle
+    "public/calculateur/vendor/**",
   ]),
 ]);

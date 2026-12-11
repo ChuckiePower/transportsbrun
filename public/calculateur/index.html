@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <base href="/calculateur/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Calculateur R-PASS &amp; ECPL — Transports Brun</title>
+    <meta
+      name="description"
+      content="Estimez la taxe poids lourds R-PASS (Alsace) et l'écocontribution ECPL (Grand Est) d'un transport, à partir de l'itinéraire."
+    />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#14213d" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/plus-jakarta-sans-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="fonts/inter-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="vendor/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="header-wrap">
+      <header class="header">
+        <a
+          href="https://transports-brun.com"
+          class="logo"
+          aria-label="Transports Brun — site internet"
+        >
+          <img src="logo-transports-brun.png" alt="" width="104" height="54" />
+        </a>
+        <span class="pill">Calculateur taxes poids lourds</span>
+      </header>
+    </div>
+
+    <main class="container">
+      <section class="hero">
+        <p class="eyebrow">R-PASS &amp; ECPL · 2027</p>
+        <h1>Combien coûte la taxe poids lourds sur ce trajet&nbsp;?</h1>
+        <p class="lead">
+          Entrez l'arrivée : l'outil trace l'itinéraire, mesure les kilomètres sur les routes taxées
+          et calcule le montant à refacturer.
+        </p>
+      </section>
+
+      <div class="grid">
+        <form id="form" class="card form" novalidate autocomplete="off">
+          <div class="field">
+            <label for="depart">Départ</label>
+            <div class="combo">
+              <input
+                id="depart"
+                type="text"
+                placeholder="Adresse ou ville"
+                aria-autocomplete="list"
+                aria-controls="depart-list"
+              />
+              <ul id="depart-list" class="suggestions" role="listbox" hidden></ul>
+            </div>
+          </div>
+
+          <div class="field" id="etape-field" hidden>
+            <label for="etape">Étape (pour forcer un passage)</label>
+            <div class="combo">
+              <input
+                id="etape"
+                type="text"
+                placeholder="Ex. : Saint-Dizier, Rouffach…"
+                aria-autocomplete="list"
+                aria-controls="etape-list"
+              />
+              <ul id="etape-list" class="suggestions" role="listbox" hidden></ul>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="arrivee">Arrivée</label>
+            <div class="combo">
+              <input
+                id="arrivee"
+                type="text"
+                placeholder="Adresse, ville ou zone d'activité"
+                aria-autocomplete="list"
+                aria-controls="arrivee-list"
+              />
+              <ul id="arrivee-list" class="suggestions" role="listbox" hidden></ul>
+            </div>
+          </div>
+
+          <button type="button" id="toggle-etape" class="link-btn">+ Ajouter une étape</button>
+
+          <div class="row">
+            <div class="field">
+              <label for="vehicule">Véhicule (Euro 6)</label>
+              <select id="vehicule"></select>
+            </div>
+            <div class="field">
+              <label for="co2">Classe CO<sub>2</sub> (ECPL)</label>
+              <select id="co2">
+                <option value="1">Classe 1 (par défaut)</option>
+                <option value="2">Classe 2 ou 3</option>
+                <option value="4">Classe 4</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="prix"
+              >Prix du transport HT <span class="optional">(facultatif)</span></label
+            >
+            <div class="suffix">
+              <input
+                id="prix"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="1"
+                placeholder="Pour voir la hausse en %"
+              />
+              <span>€</span>
+            </div>
+          </div>
+
+          <label class="check">
+            <input id="ar" type="checkbox" />
+            <span>Compter le retour à vide (aller-retour)</span>
+          </label>
+          <label class="check">
+            <input id="abattement" type="checkbox" />
+            <span
+              >Abattement usager fréquent R-PASS
+              <small
+                >(plus de 20 trajets par mois en télépéage : −13 % sur la part
+                infrastructure)</small
+              ></span
+            >
+          </label>
+
+          <button type="submit" id="calculer" class="btn-primary">
+            <span>Calculer</span>
+            <span class="btn-arrow" aria-hidden="true">→</span>
+          </button>
+          <p id="erreur" class="error" role="alert" hidden></p>
+        </form>
+
+        <section class="card results" aria-live="polite">
+          <div id="vide" class="empty">
+            <div class="road" aria-hidden="true"><span></span><span></span><span></span></div>
+            <p>Le résultat s'affichera ici, avec la carte du trajet.</p>
+          </div>
+
+          <div id="resultat" hidden>
+            <div
+              id="alternatives"
+              class="alternatives"
+              role="radiogroup"
+              aria-label="Itinéraires possibles"
+            ></div>
+
+            <div class="totals">
+              <div class="total">
+                <p class="total-label">Dès le 1er janvier 2027</p>
+                <p class="total-value" id="t-janvier">—</p>
+                <p class="total-sub" id="t-janvier-pct"></p>
+              </div>
+              <div class="total total-strong">
+                <p class="total-label">Dès le 2 avril 2027</p>
+                <p class="total-value" id="t-avril">—</p>
+                <p class="total-sub" id="t-avril-pct"></p>
+              </div>
+            </div>
+
+            <dl class="kms">
+              <div>
+                <dt><i class="dot dot-rpass"></i>R-PASS</dt>
+                <dd id="k-rpass">—</dd>
+              </div>
+              <div>
+                <dt><i class="dot dot-ecpl"></i>ECPL</dt>
+                <dd id="k-ecpl">—</dd>
+              </div>
+              <div>
+                <dt><i class="dot dot-libre"></i>Total</dt>
+                <dd id="k-total">—</dd>
+              </div>
+            </dl>
+
+            <div id="map" class="map" role="img" aria-label="Carte de l'itinéraire"></div>
+
+            <div class="detail">
+              <h2>Routes taxées sur ce trajet</h2>
+              <ul id="detail-list"></ul>
+            </div>
+
+            <div class="invoice">
+              <p class="invoice-label">Ligne de facture</p>
+              <p id="ligne" class="invoice-line"></p>
+              <button type="button" id="copier" class="btn-secondary">Copier</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="notes card">
+        <h2>Comment c'est calculé</h2>
+        <ul>
+          <li>
+            <strong>R-PASS</strong>, Collectivité européenne d'Alsace, dès le 1er janvier 2027 : A35
+            et A36 non concédées hors Eurométropole de Strasbourg, RD83 entre Sélestat et Colmar,
+            RD1363, RD502 et RD504. Euro 6 : 14,6 c€/km au-delà de 32 t, 11,5 de 18 à 32 t, 8,8 de
+            12 à 18 t, 7,4 sous 12 t.
+          </li>
+          <li>
+            <strong>ECPL</strong>, Région Grand Est, dès le 2 avril 2027 : A30, A31 non concédée,
+            A33, A313, RN4, RN44, RN52 et RN431. Euro 6, classe CO<sub>2</sub> 1 : 22,4 c€/km
+            au-delà de 32 t, 16,4 de 18 à 32 t, 14,6 de 12 à 18 t, 12,1 sous 12 t.
+          </li>
+          <li>
+            L'itinéraire est calculé sur OpenStreetMap pour l'itinéraire le plus rapide, ce qui
+            n'est pas forcément celui d'un poids lourd. Choisissez la variante que prend réellement
+            le chauffeur, ou ajoutez une étape. Comptez environ 5 km d'écart : le relevé du boîtier
+            télépéage fait foi.
+          </li>
+        </ul>
+        <p class="sources">
+          Sources : grille R-PASS (délibération CeA du 20/10/2025) ·
+          <a href="https://ecpl.fr/fr/rates" target="_blank" rel="noopener"
+            >grille ECPL (ecpl.fr)</a
+          >
+          · Itinéraires © contributeurs OpenStreetMap, OSRM · Adresses : Géoplateforme IGN, Photon.
+        </p>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>Estimation indicative · © Transports Brun, Saint-Hippolyte</p>
+    </footer>
+
+    <script src="vendor/leaflet.js"></script>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
