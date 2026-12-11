@@ -32,7 +32,7 @@ const csp = [
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
-// Calculateur R-PASS / ECPL (page statique dans public/calculateur) : il interroge les services
+// Calculateur R-PASS / ECPL (page statique dans public/calculateur-r-pass-ecpl) : il interroge les services
 // d'adresses et d'itinéraires, et affiche un fond de carte OpenStreetMap.
 const cspCalculateur = [
   "default-src 'self'",
@@ -87,24 +87,28 @@ const nextConfig: NextConfig = {
       // Reliquats Joomla : /index.php et /index.php/xxx
       { source: "/index.php", destination: "/", statusCode: 301 },
       { source: "/index.php/:path*", destination: "/:path*", statusCode: 301 },
+      // Première adresse du calculateur R-PASS / ECPL
+      { source: "/calculateur", destination: "/calculateur-r-pass-ecpl", statusCode: 301 },
       // Slash final : /page/ → /page
       { source: "/:path+/", destination: "/:path+", statusCode: 301 },
     ];
   },
-  // /calculateur sert la page statique public/calculateur/index.html
+  // /calculateur-r-pass-ecpl sert la page statique public/calculateur-r-pass-ecpl/index.html
   async rewrites() {
-    return [{ source: "/calculateur", destination: "/calculateur/index.html" }];
+    return [
+      { source: "/calculateur-r-pass-ecpl", destination: "/calculateur-r-pass-ecpl/index.html" },
+    ];
   },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
       // Doit rester après la règle générale : la dernière valeur d'un même en-tête l'emporte
       {
-        source: "/calculateur/:path*",
+        source: "/calculateur-r-pass-ecpl/:path*",
         headers: [{ key: "Content-Security-Policy", value: cspCalculateur }],
       },
       {
-        source: "/calculateur",
+        source: "/calculateur-r-pass-ecpl",
         headers: [{ key: "Content-Security-Policy", value: cspCalculateur }],
       },
       {

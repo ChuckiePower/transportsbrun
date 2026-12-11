@@ -1,7 +1,7 @@
 # Calculateur R-PASS & ECPL
 
-Page statique servie à l'adresse `/calculateur` (fichiers dans `public/calculateur/`, réécriture et
-CSP dédiée dans `next.config.ts`). Elle estime la taxe poids lourds d'un transport : R-PASS en Alsace
+Page statique servie à l'adresse `/calculateur-r-pass-ecpl` (fichiers dans `public/calculateur-r-pass-ecpl/`, réécriture et
+CSP dédiée dans `next.config.ts` ; l'ancienne adresse `/calculateur` y redirige). Elle estime la taxe poids lourds d'un transport : R-PASS en Alsace
 dès le 1er janvier 2027, écocontribution ECPL dans le reste du Grand Est dès le 2 avril 2027.
 
 ## Fonctionnement
@@ -13,7 +13,7 @@ dès le 1er janvier 2027, écocontribution ECPL dans le reste du Grand Est dès 
    A30, A31 non concédée, A33, A313, RN4, RN44, RN52, RN431), puis applique les grilles officielles.
 4. Fond de carte OpenStreetMap (tile.openstreetmap.org, usage modéré), Leaflet 1.9.4 copié dans `vendor/`.
 
-Tarifs et règles de découpe : en haut de `public/calculateur/taxe.js`.
+Tarifs et règles de découpe : en haut de `public/calculateur-r-pass-ecpl/taxe.js`.
 
 ## Limites
 

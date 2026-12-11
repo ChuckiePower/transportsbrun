@@ -14,6 +14,6 @@ export default defineConfig([
     "playwright-report/**",
     "docs/**",
     // Bibliothèque tierce du calculateur, copiée telle quelle
-    "public/calculateur/vendor/**",
+    "public/calculateur-r-pass-ecpl/vendor/**",
   ]),
 ]);
